@@ -1,10 +1,9 @@
 # Testing Log
 
 Environment:
-- Windows 11
-- Python 3.10.2 in `.venv`
-- PowerShell
-- pytest 9.2.0
+- Manual runs: Windows 11, Python 3.10 in `.venv`, PowerShell
+- Automated runs: GitHub Actions, Ubuntu + Windows, Python 3.10–3.13
+- pytest 9.2.0, ruff for linting
 
 ---
 
@@ -31,6 +30,11 @@ Environment:
   - [RT-4: Salted hash is uncrackable by rainbow (the punchline)](#rt-4-salted-hash-is-uncrackable-by-rainbow-the-punchline)
   - [RT-5: Corrupt cache is silently rebuilt](#rt-5-corrupt-cache-is-silently-rebuilt)
   - [RT-6: Empty wordlist produces a clean error](#rt-6-empty-wordlist-produces-a-clean-error)
+- [Test 4 — Credential-dump audit](#test-4--credential-dump-audit)
+  - [AU-1: Audit a synthetic breach dump (dictionary)](#au-1-audit-a-synthetic-breach-dump-dictionary)
+  - [AU-2: Rainbow audit — salt and strong hash survive](#au-2-rainbow-audit--salt-and-strong-hash-survive)
+- [Test 5 — Real-world scenario suite](#test-5--real-world-scenario-suite)
+- [Bugs found and fixed](#bugs-found-and-fixed)
   - [Automated suite](#automated-suite)
 
 ## Test 1 — Dictionary attack
@@ -300,10 +304,134 @@ Result:
 
 ---
 
+## Test 4 — Credential-dump audit
+
+The real-world workflow: crack a whole `username:hash` dump and report how
+many accounts are weak. A synthetic dump ships at `examples/breach_dump.txt`.
+
+### AU-1: Audit a synthetic breach dump (dictionary)
+
+Command:
+    .venv\Scripts\python -m passwordCracker audit --credentials examples/breach_dump.txt --attack dict --wordlist wordlists/common.txt
+
+Result:
+    ============================================================
+    PASSWORD AUDIT REPORT
+    ============================================================
+      [WEAK]   alice                -> password
+      [WEAK]   bob                  -> 123456
+      [WEAK]   carol                -> qwerty
+      [WEAK]   dave                 -> letmein
+      [WEAK]   erin                 -> Summer2024
+      [WEAK]   frank                -> welcome
+      [WEAK]   grace                -> admin
+      [WEAK]   mallory              -> password
+      [strong] trent                   (not cracked)
+    ------------------------------------------------------------
+      8 of 9 hashes cracked (89%).
+      Accounts that must rotate their password: alice, bob, carol, dave, erin, frank, grace, mallory
+    ============================================================
+
+**Proves:** the tool scales from one hash to a whole dump and produces the
+report a real audit delivers — a concrete rotate-these-accounts list. Exit
+code is 1 because weak hashes were found (so the audit can gate a pipeline).
+
+### AU-2: Rainbow audit — salt and strong hash survive
+
+Command:
+    .venv\Scripts\python -m passwordCracker audit --credentials examples/breach_dump.txt --attack rainbow --wordlist wordlists/common.txt
+
+Result:
+    [rainbow] built table: 54 entries in 0.015s
+    [rainbow] lookup completed in 0.002 ms
+    [rainbow] loaded cached table: 54 entries in 0.016s
+    [rainbow] lookup completed in 0.003 ms
+    [rainbow] loaded cached table: 54 entries in 0.001s
+    [rainbow] lookup completed in 0.001 ms
+    [rainbow] loaded cached table: 54 entries in 0.001s
+    [rainbow] lookup completed in 0.002 ms
+    [rainbow] loaded cached table: 54 entries in 0.001s
+    [rainbow] lookup completed in 0.002 ms
+    [rainbow] loaded cached table: 54 entries in 0.001s
+    [rainbow] lookup completed in 0.001 ms
+    [rainbow] loaded cached table: 54 entries in 0.000s
+    [rainbow] lookup completed in 0.002 ms
+    [rainbow] loaded cached table: 54 entries in 0.001s
+    [rainbow] lookup completed in 0.001 ms
+    [rainbow] target appears salted or non-MD5; rainbow tables cannot help here.
+    [rainbow] loaded cached table: 54 entries in 0.001s
+    [rainbow] lookup completed in 0.001 ms
+    [rainbow] target appears salted or non-MD5; rainbow tables cannot help here.
+    ============================================================
+    PASSWORD AUDIT REPORT
+    ============================================================
+    [WEAK]   alice                -> password
+    [WEAK]   bob                  -> 123456
+    [WEAK]   carol                -> qwerty
+    [WEAK]   dave                 -> letmein
+    [WEAK]   erin                 -> Summer2024
+    [WEAK]   frank                -> welcome
+    [WEAK]   grace                -> admin
+    [strong] mallory                 (not cracked)
+    [strong] trent                   (not cracked)
+    ------------------------------------------------------------
+    7 of 9 hashes cracked (78%).
+    Accounts that must rotate their password: alice, bob, carol, dave, erin, frank, grace
+    ============================================================
+
+**Proves:** switching only the attack from `dict` to `rainbow` makes the
+salted user (`mallory`) survive alongside the strong user (`trent`). The
+precomputed table cannot touch a salted hash — the whole argument for
+salting, visible as a one-word change in the command.
+
+---
+
+## Test 5 — Real-world scenario suite
+
+`tests/test_real_world_scenarios.py` contains seven automated tests, each
+reconstructing a situation a security engineer actually faces. They run
+against the real hashing and attack code (no mocked crypto).
+
+| Test | Real situation it models |
+|---|---|
+| `test_scenario_audit_a_breached_database_dump` | Triaging a breached user table: which accounts are exposed? |
+| `test_scenario_unsalted_hashes_expose_password_reuse` | LinkedIn 2012: unsalted hashes make reuse visible; salting fixes it. |
+| `test_scenario_pbkdf2_work_factor_makes_guessing_expensive` | OWASP guidance: a slow KDF makes each guess >100× costlier (measured). |
+| `test_scenario_password_reuse_breaks_a_well_hashed_second_site` | Credential stuffing: a weak site's leak compromises a strong site. |
+| `test_scenario_common_passwords_fall_but_a_passphrase_survives` | RockYou reality: top passwords fall instantly; a passphrase does not. |
+| `test_scenario_cli_hash_then_crack_round_trip` | The shipped CLI works as an operator runs it (subprocess). |
+| `test_scenario_bom_encoded_wordlist_still_cracks` | A Notepad/Excel-saved wordlist (UTF-8 BOM) still cracks. |
+
+Command:
+    .venv\Scripts\python -m pytest tests/test_real_world_scenarios.py -v
+
+Result:
+    8 passed in 1.24s
+
+---
+
+## Bugs found and fixed
+
+Rigour means writing down what broke. Each of these was found during this
+project and is now guarded by a regression test.
+
+- **BOM-corrupted wordlist.** The shipped `wordlists/common.txt` began with
+  a UTF-8 BOM, so the reader loaded its first entry as `\ufeffpassword` and a
+  plain `password` hash silently failed to crack. Fixed by reading wordlists
+  with `utf-8-sig`. Regression: `test_scenario_bom_encoded_wordlist_still_cracks`.
+- **Algorithm-blind salted verification.** `verify_password` hard-coded MD5
+  for salted hashes, so every salted SHA-256 hash silently failed. Fixed by
+  inferring the algorithm from the digest length. Regression:
+  `test_crack_accepts_salted_sha256_shape` and the hasher unit tests.
+- **Broken README.** An unclosed code fence swallowed the Usage section;
+  the README ended mid-sentence. Rewritten in full.
+
+---
+
 ## Automated suite
 
 Command: 
     .venv\Scripts\python -m pytest -v
 Result:
-    63 passed in 0.72s
+    99 passed in 2.60s
 

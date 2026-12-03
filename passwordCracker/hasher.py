@@ -159,17 +159,26 @@ def verify_password(password: str, encoded: str) -> bool:
         candidate = _pbkdf2(password, salt, iterations, len(expected))
         return hmac.compare_digest(candidate, expected)
 
-    # Weak salted format: salt_hex:hash_hex
+    # Weak salted format: salt_hex:hash_hex. The algorithm is inferred
+    # from the digest length (MD5 -> 32 hex chars, SHA-256 -> 64), so both
+    # salted MD5 and salted SHA-256 verify correctly. An earlier version
+    # hard-coded MD5 here and silently failed every salted SHA-256 hash.
     if ":" in encoded:
         try:
             salt_hex, hash_hex = encoded.split(":", 1)
             salt = bytes.fromhex(salt_hex)
-            expected = bytes.fromhex(hash_hex)
+            bytes.fromhex(hash_hex)  # validate hex only; digest re-derived
         except ValueError:
             return False
 
-        candidate = hashlib.md5(salt + password.encode("utf-8")).hexdigest()
-        return hmac.compare_digest(candidate, hash_hex)
+        if len(hash_hex) == 32:
+            algo = ALGORITHM_MD5
+        elif len(hash_hex) == 64:
+            algo = ALGORITHM_SHA256
+        else:
+            return False
+        candidate = hashlib.new(algo, salt + password.encode("utf-8")).hexdigest()
+        return hmac.compare_digest(candidate, hash_hex.lower())
 
     # Weak unsalted format: raw hex digest. We must guess the algorithm
     # from the digest length. MD5 = 32 hex chars, SHA-256 = 64 hex chars.

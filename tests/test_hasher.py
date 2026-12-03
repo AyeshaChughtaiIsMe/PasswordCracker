@@ -13,15 +13,13 @@ Coverage targets:
 from __future__ import annotations
 
 import pytest
-
 from passwordCracker.hasher import (
     ALGORITHM_MD5,
-    ALGORITHM_SHA256,
     ALGORITHM_PBKDF2,
+    ALGORITHM_SHA256,
     hash_password,
     verify_password,
 )
-
 
 # ---------------------------------------------------------------------------
 # Known-answer tests

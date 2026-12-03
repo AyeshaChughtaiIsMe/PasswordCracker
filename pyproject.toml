@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "password-cracker"
-version = "0.1.0"
+version = "0.2.0"
 description = "An educational password cracking tool demonstrating why weak passwords and fast unsalted hashes fail."
 readme = "README.md"
 requires-python = ">=3.9"
@@ -14,7 +14,7 @@ authors = [
 ]
 keywords = ["security", "password", "hashing", "education", "cybersecurity"]
 classifiers = [
-    "Development Status :: 3 - Alpha",
+    "Development Status :: 4 - Beta",
     "Intended Audience :: Education",
     "License :: OSI Approved :: MIT License",
     "Programming Language :: Python :: 3",
@@ -22,6 +22,7 @@ classifiers = [
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
     "Topic :: Security",
 ]
 
@@ -36,11 +37,14 @@ dependencies = []
 dev = [
     "pytest>=7.4",
     "pytest-cov>=4.1",
+    "ruff>=0.6",
 ]
 
 [project.scripts]
-# Optional convenience wrapper. The primary interface is `python -m password_cracker`,
-# but this lets you run `passwordCracker` after `pip install -e .`
+# Console entry points created by `pip install -e .`. The primary
+# interface is `python -m passwordCracker`; these let you run the tool
+# as a bare command. Both kebab-case and the package name are provided.
+password-cracker = "passwordCracker.__main__:main"
 passwordCracker = "passwordCracker.__main__:main"
 
 [project.urls]
@@ -55,3 +59,21 @@ include = ["passwordCracker*"]
 minversion = "7.0"
 testpaths = ["tests"]
 addopts = "-ra -q"
+[tool.ruff]
+# Minimum supported runtime; keeps suggested rewrites compatible with 3.9.
+target-version = "py39"
+line-length = 88
+src = ["passwordCracker", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "N", "RUF"]
+# N999: the import package is `passwordCracker` (mixedCase) to match the
+# project's established public interface and testing log. Renaming it to
+# snake_case would break documented commands for no functional gain, so
+# the naming rule is silenced deliberately rather than by oversight.
+ignore = ["N999"]
+
+[tool.ruff.lint.per-file-ignores]
+# Tests spawn the real CLI and deliberately inspect its non-zero exits, so
+# an explicit `check=` on subprocess.run would only add noise.
+"tests/*" = ["PLW1510"]

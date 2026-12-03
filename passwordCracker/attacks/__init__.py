@@ -17,4 +17,4 @@ supplied by the user. Nothing here touches a network or a live system.
 EDUCATIONAL USE ONLY. See SECURITY.md.
 """
 
-__all__ = ["dictionary_attack", "brute_force_attack", "rainbow_attack"]
+__all__ = ["brute_force_attack", "dictionary_attack", "rainbow_attack"]

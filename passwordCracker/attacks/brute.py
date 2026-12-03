@@ -23,10 +23,8 @@ from __future__ import annotations
 import itertools
 import string
 import time
-from typing import Optional
 
 from ..hasher import verify_password
-
 
 DEFAULT_CHARSET = string.ascii_lowercase + string.digits  # 36 chars
 
@@ -42,8 +40,8 @@ def brute_force_attack(
     target_hash: str,
     max_length: int = 4,
     charset: str = DEFAULT_CHARSET,
-    time_limit_seconds: Optional[float] = None,
-) -> Optional[str]:
+    time_limit_seconds: float | None = None,
+) -> str | None:
     """
     Try every string of length 1..max_length over `charset`.
 
@@ -84,13 +82,15 @@ def brute_force_attack(
 
     for length in range(1, max_length + 1):
         for combo in itertools.product(alphabet, repeat=length):
-            if time_limit_seconds is not None:
-                if time.perf_counter() - start > time_limit_seconds:
-                    print(
-                        f"[brute] time limit of {time_limit_seconds}s "
-                        f"reached; giving up."
-                    )
-                    return None
+            if (
+                time_limit_seconds is not None
+                and time.perf_counter() - start > time_limit_seconds
+            ):
+                print(
+                    f"[brute] time limit of {time_limit_seconds}s "
+                    f"reached; giving up."
+                )
+                return None
 
             candidate = "".join(combo)
             if verify_password(candidate, target_hash):

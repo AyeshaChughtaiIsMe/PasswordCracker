@@ -8,18 +8,16 @@ writes to tmp_path. The suite never depends on wordlists/common.txt.
 from __future__ import annotations
 
 import pytest
-
 from passwordCracker.attacks.dictionary import (
-    dictionary_attack,
     _mutations,
     _read_wordlist,
+    dictionary_attack,
 )
 from passwordCracker.hasher import (
     ALGORITHM_MD5,
     ALGORITHM_PBKDF2,
     hash_password,
 )
-
 
 # ---------------------------------------------------------------------------
 # Happy path

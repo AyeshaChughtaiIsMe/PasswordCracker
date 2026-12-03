@@ -9,9 +9,7 @@ PBKDF2 iterations. No test here runs more than ~1,400 candidates.
 from __future__ import annotations
 
 import pytest
-
 from passwordCracker.attacks.brute import (
-    DEFAULT_CHARSET,
     _search_space_size,
     brute_force_attack,
 )
@@ -19,7 +17,6 @@ from passwordCracker.hasher import (
     ALGORITHM_MD5,
     hash_password,
 )
-
 
 # ---------------------------------------------------------------------------
 # Happy path

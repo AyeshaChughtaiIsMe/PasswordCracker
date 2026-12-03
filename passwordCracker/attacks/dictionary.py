@@ -16,7 +16,7 @@ stays focused on the *attack loop*, not on parsing hash strings.
 from __future__ import annotations
 
 import os
-from typing import Iterable, Optional
+from collections.abc import Iterable
 
 from ..hasher import verify_password
 
@@ -51,7 +51,7 @@ def _read_wordlist(path: str) -> list[str]:
         raise FileNotFoundError(f"wordlist not found: {path}")
 
     words: list[str] = []
-    with open(path, "r", encoding="utf-8", errors="ignore") as fh:
+    with open(path, encoding="utf-8-sig", errors="ignore") as fh:
         for raw in fh:
             line = raw.strip()
             if not line or line.startswith("#"):
@@ -71,7 +71,7 @@ def dictionary_attack(
     target_hash: str,
     wordlist_path: str,
     mode: str = "weak",
-) -> Optional[str]:
+) -> str | None:
     """
     Try every word (and its mutations) from `wordlist_path` against
     `target_hash`.

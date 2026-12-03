@@ -22,9 +22,7 @@ string says "100000") uses the production constant explicitly.
 from __future__ import annotations
 
 import pytest
-
 from passwordCracker import hasher
-
 
 # ---------------------------------------------------------------------------
 # Fast PBKDF2 for the test suite

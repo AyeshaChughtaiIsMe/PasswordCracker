@@ -39,18 +39,22 @@ from __future__ import annotations
 import argparse
 import re
 import sys
-from typing import Optional
 
-from .hasher import (
-    hash_password,
-    ALGORITHM_MD5,
-    ALGORITHM_SHA256,
-    ALGORITHM_PBKDF2,
-)
-from .attacks.dictionary import dictionary_attack
 from .attacks.brute import brute_force_attack
+from .attacks.dictionary import dictionary_attack
 from .attacks.rainbow import rainbow_attack
-
+from .audit import (
+    SUPPORTED_ATTACKS,
+    audit_credentials,
+    format_report,
+    parse_credentials_file,
+)
+from .hasher import (
+    ALGORITHM_MD5,
+    ALGORITHM_PBKDF2,
+    ALGORITHM_SHA256,
+    hash_password,
+)
 
 # Well-formed shapes we accept as a target hash:
 #   weak unsalted MD5      -> 32 hex chars
@@ -59,7 +63,7 @@ from .attacks.rainbow import rainbow_attack
 #   strong                 -> pbkdf2_sha256$<int>$<32 hex>$<64 hex>
 _RE_WEAK_UNSALTED_32 = re.compile(r"^[0-9a-fA-F]{32}$")
 _RE_WEAK_UNSALTED_64 = re.compile(r"^[0-9a-fA-F]{64}$")
-_RE_WEAK_SALTED = re.compile(r"^[0-9a-fA-F]{32}:[0-9a-fA-F]{32}$")
+_RE_WEAK_SALTED = re.compile(r"^[0-9a-fA-F]{32}:[0-9a-fA-F]{32}([0-9a-fA-F]{32})?$")
 _RE_STRONG = re.compile(
     r"^pbkdf2_sha256\$\d+\$[0-9a-fA-F]{32}\$[0-9a-fA-F]{64}$"
 )
@@ -139,6 +143,46 @@ def _build_parser() -> argparse.ArgumentParser:
         "--charset",
         default="abcdefghijklmnopqrstuvwxyz0123456789",
         help="Character set for brute-force.",
+    )
+
+    # ---- audit subcommand ------------------------------------------------
+    # The real-world workflow: crack a whole dump of `username:hash` lines
+    # and report how many are weak. See passwordCracker/audit.py.
+    p_audit = sub.add_parser(
+        "audit",
+        help="Audit a username:hash dump and report how many are weak.",
+    )
+    p_audit.add_argument(
+        "--credentials",
+        required=True,
+        help="Path to a 'username:hash' file (one record per line).",
+    )
+    p_audit.add_argument(
+        "--attack",
+        choices=list(SUPPORTED_ATTACKS),
+        default="dict",
+        help="Attack to run against each hash (default: dict).",
+    )
+    p_audit.add_argument(
+        "--wordlist",
+        default="wordlists/common.txt",
+        help="Path to a wordlist (dict/rainbow attacks).",
+    )
+    p_audit.add_argument(
+        "--max-length",
+        type=int,
+        default=4,
+        help="Max password length for brute-force (default 4).",
+    )
+    p_audit.add_argument(
+        "--charset",
+        default="abcdefghijklmnopqrstuvwxyz0123456789",
+        help="Character set for brute-force.",
+    )
+    p_audit.add_argument(
+        "--redact",
+        action="store_true",
+        help="Hide recovered passwords in the report (show only WEAK/strong).",
     )
 
     return parser
@@ -221,7 +265,30 @@ def _cmd_crack(args: argparse.Namespace) -> int:
     return 0
 
 
-def main(argv: Optional[list[str]] = None) -> int:
+def _cmd_audit(args: argparse.Namespace) -> int:
+    try:
+        credentials = parse_credentials_file(args.credentials)
+        report = audit_credentials(
+            credentials,
+            attack=args.attack,
+            wordlist_path=args.wordlist,
+            max_length=args.max_length,
+            charset=args.charset,
+        )
+    except FileNotFoundError as exc:
+        print(f"[error] {exc}", file=sys.stderr)
+        return 2
+    except ValueError as exc:
+        print(f"[error] {exc}", file=sys.stderr)
+        return 2
+
+    print(format_report(report, reveal=not args.redact))
+    # Exit code reflects the finding: non-zero when any hash fell, so the
+    # audit can gate a CI pipeline ("fail the build if weak hashes exist").
+    return 1 if report.cracked_count else 0
+
+
+def main(argv: list[str] | None = None) -> int:
     parser = _build_parser()
     args = parser.parse_args(argv)
 
@@ -229,6 +296,8 @@ def main(argv: Optional[list[str]] = None) -> int:
         return _cmd_hash(args)
     if args.command == "crack":
         return _cmd_crack(args)
+    if args.command == "audit":
+        return _cmd_audit(args)
 
     parser.print_help()
     return 2

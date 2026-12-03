@@ -12,7 +12,6 @@ from __future__ import annotations
 import hashlib
 
 import pytest
-
 from passwordCracker.attacks.rainbow import (
     _build_table,
     _content_hash,
@@ -26,7 +25,6 @@ from passwordCracker.hasher import (
     ALGORITHM_PBKDF2,
     hash_password,
 )
-
 
 # ---------------------------------------------------------------------------
 # Mutation generator (must mirror dictionary.py)

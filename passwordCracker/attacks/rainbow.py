@@ -28,10 +28,8 @@ import hashlib
 import json
 import os
 import time
-from typing import Optional
 
 from ..hasher import ALGORITHM_MD5, verify_password
-
 
 DEFAULT_TABLE_PATH = "wordlists/rainbow_md5.json"
 
@@ -50,7 +48,7 @@ def _read_wordlist(path: str) -> list[str]:
         raise FileNotFoundError(f"wordlist not found: {path}")
 
     words: list[str] = []
-    with open(path, "r", encoding="utf-8", errors="ignore") as fh:
+    with open(path, encoding="utf-8-sig", errors="ignore") as fh:
         for raw in fh:
             line = raw.strip()
             if not line or line.startswith("#"):
@@ -139,7 +137,7 @@ def _load_or_build_table(
 
     if os.path.isfile(table_path):
         try:
-            with open(table_path, "r", encoding="utf-8") as fh:
+            with open(table_path, encoding="utf-8") as fh:
                 payload = json.load(fh)
             if (
                 payload.get("wordlist_path") == wordlist_path
@@ -171,7 +169,7 @@ def rainbow_attack(
     target_hash: str,
     wordlist_path: str,
     table_path: str = DEFAULT_TABLE_PATH,
-) -> Optional[str]:
+) -> str | None:
     """
     Look up `target_hash` in a precomputed MD5 table built from
     `wordlist_path` (and its mutations). Builds the table on first run,
