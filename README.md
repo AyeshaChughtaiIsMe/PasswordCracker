@@ -12,7 +12,7 @@ hashes fail — and what stops them.*
 It is offline, standard-library-only, and intended for authorized, local
 learning and authorized auditing only — see [`SECURITY.md`](SECURITY.md).
 
-> Built as a cybersecurity portfolio project. The goal is not to compete
+> Built as a personal cybersecurity project. The goal is not to compete
 > with Hashcat or John the Ripper, but to make the core ideas behind them
 > — dictionary attacks, brute force, precomputation, salting, and key
 > stretching — concrete, measurable, and testable.
